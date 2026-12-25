@@ -504,6 +504,8 @@
     // scraper/saisie manuelle, voir CLAUDE.md du repo sv-planning-entrainements) : 'win'/'loss'
     // colorés, tout le reste (Match Nul, Terminé pour un match hors club, minute "23e" en
     // cours...) au style neutre par défaut du badge (gris).
+    function isPenalite(v){ return String(v||'').trim().toUpperCase()==='PE'; }
+
     function scoreBadgeClass(winlose){
       const w=String(winlose||'').trim().toLowerCase();
       if(w==='victoire') return 'win';
@@ -542,8 +544,9 @@
 
         const listEl=document.createElement('div'); listEl.className='list';
         groups[k].forEach(m=>{
-          const s1 = (m.eq1score!=null && String(m.eq1score).trim()!=='') ? Number(m.eq1score) : null;
-          const s2 = (m.eq2score!=null && String(m.eq2score).trim()!=='') ? Number(m.eq2score) : null;
+          // "PE" (match perdu par pénalité, écrit par le scraper FFHB) s'affiche tel quel.
+          const lireScore = v => (v==null || String(v).trim()==='') ? null : (isPenalite(v) ? 'PE' : Number(v));
+          const s1 = lireScore(m.eq1score), s2 = lireScore(m.eq2score);
           const hasScore = (s1!==null && s2!==null);
           // Zone droite unique et dynamique (demande de Julien, format "scores" style
           // L'Équipe) : score+badge coloré dès qu'un score existe (en cours ou terminé — un
@@ -731,6 +734,9 @@
         const s1=parseInt(row[idx[L.eq1score]],10), s2=parseInt(row[idx[L.eq2score]],10);
         setScore('dom', Number.isFinite(s1)?s1:0);
         setScore('ext', Number.isFinite(s2)?s2:0);
+        // Pénalité : toujours verrouillé (FFHB), seul l'affichage change.
+        if(isPenalite(row[idx[L.eq1score]])) domDisplay.textContent='PE';
+        if(isPenalite(row[idx[L.eq2score]])) extDisplay.textContent='PE';
 
         // État par défaut à l'ouverture : un résultat déjà enregistré (minute "23e" ou
         // Victoire/Défaite/Match Nul/Terminé) prime toujours. Sinon, pas de "Terminé" par
