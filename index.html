@@ -85,6 +85,7 @@
     .score-badge.win{background:var(--badge-win-bg);color:var(--badge-win-text)}
     .score-badge.loss{background:var(--badge-loss-bg);color:var(--badge-loss-text)}
     .lock-icon{font-size:12px;line-height:1}
+    .penalite-tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;opacity:.75}
 
     .thumb{width:34px;height:26px;object-fit:cover;border-radius:6px;border:1px solid var(--row-border)}
     .thumb-wrap{display:flex;align-items:center;justify-content:center}
@@ -226,6 +227,8 @@
               <option>Défaite</option>
               <option>Match Nul</option>
               <option>Terminé</option>
+              <option>Victoire (pénalité)</option>
+              <option>Défaite (pénalité)</option>
             </select>
           </label>
 
@@ -506,10 +509,14 @@
     // cours...) au style neutre par défaut du badge (gris).
     function isPenalite(v){ return String(v||'').trim().toUpperCase()==='PE'; }
 
+    // « Victoire (pénalité) » / « Défaite (pénalité) » : le score affiché est celui du terrain,
+    // il ne dit pas qui a gagné.
+    function isResultatPenalite(winlose){ return /p[ée]nalit[ée]/i.test(String(winlose||'')); }
+
     function scoreBadgeClass(winlose){
       const w=String(winlose||'').trim().toLowerCase();
-      if(w==='victoire') return 'win';
-      if(w==='défaite'||w==='defaite') return 'loss';
+      if(w.startsWith('victoire')) return 'win';
+      if(w.startsWith('défaite')||w.startsWith('defaite')) return 'loss';
       return '';
     }
 
@@ -558,6 +565,7 @@
           let rightContent;
           if (hasScore){
             rightContent = `<span class="score-badge ${scoreBadgeClass(m.winlose)}">${s1} - ${s2}</span>`;
+            if (isResultatPenalite(m.winlose)) rightContent = `<span class="penalite-tag">pénalité</span>${rightContent}`;
           } else {
             const now = new Date(), start = m._date;
             const minsSinceStart = (start && sameDay(start, now) && now > start) ? Math.floor((now-start)/60000) : null;
@@ -749,9 +757,13 @@
         else if(winlose && finishedRegex.test(winlose)){ etatEl.value='termine'; toggleTempsByEtat(); }
         else{ etatEl.value=(dt && new Date()<dt) ? 'pret' : 'en_cours'; toggleTempsByEtat(); }
 
-        const locked=(row[idx[L.scoreSource]]||'').trim().toLowerCase()==='ffhb';
+        // Pénalité : le résultat officiel remplace celui calculé d'après le score du terrain,
+        // et rien n'est modifiable (un envoi écraserait la mention dans la feuille).
+        const penalite=isResultatPenalite(winlose);
+        if(penalite) statutEl.value=String(winlose).trim();
+        const locked=penalite || (row[idx[L.scoreSource]]||'').trim().toLowerCase()==='ffhb';
         setLocked(locked);
-        document.getElementById('msg').textContent = locked ? '🔒 Score confirmé par la FFHB — non modifiable ici.' : "Le score s'envoie automatiquement à chaque +/-.";
+        document.getElementById('msg').textContent = penalite ? `🔒 ${String(winlose).trim()} : le score affiché est celui du terrain, le résultat officiel vient de la FFHB.` : locked ? '🔒 Score confirmé par la FFHB — non modifiable ici.' : "Le score s'envoie automatiquement à chaque +/-.";
         document.getElementById('msg').className='msg muted';
 
         // Le commentaire est stocké comme un seul champ texte côté sheet ("Auteur : texte" si
